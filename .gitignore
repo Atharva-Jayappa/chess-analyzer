@@ -1,0 +1,62 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- Virtualenvs ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Tooling caches ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+.hypothesis/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# --- Project: runtime artifacts (never commit) ---
+# Analysis cache, job state, parquet/sqlite scratch — large + user-specific.
+cache/
+# Stockfish binary install target (~77 MB).
+bin/
+
+# --- Project: env / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Unrelated workspace context ---
+# CLAUDE.md in this directory was left over from a different project; not part
+# of chess-analyzer.
+/CLAUDE.md

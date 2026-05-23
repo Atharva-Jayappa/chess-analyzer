@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>chess-analyzer</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='14' font-size='14'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">♞</span>
+      <span>chess-analyzer</span>
+    </div>
+    <nav class="topnav">
+      <button data-view="form" class="navlink active">New</button>
+      <button data-view="jobs" class="navlink">Jobs</button>
+      <span class="costchip" id="costchip" title="Cumulative LLM cost across runs">$0.0000</span>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ====================== FORM VIEW ====================== -->
+    <section id="view-form" class="view active">
+      <div class="card">
+        <h1>Analyze your games</h1>
+        <p class="muted">Pulls 30–50 games, runs the three detectors, surfaces recurring leak patterns. ~10–20 min on a laptop the first time, seconds on subsequent runs (cache).</p>
+
+        <form id="analyze-form">
+          <div class="row">
+            <label>
+              <span>Source</span>
+              <select name="source">
+                <option value="lichess">Lichess</option>
+                <option value="chesscom">Chess.com</option>
+              </select>
+            </label>
+            <label class="grow">
+              <span>Username</span>
+              <input name="user" required autocomplete="username" placeholder="e.g. DrNykterstein">
+            </label>
+          </div>
+
+          <div class="row">
+            <label>
+              <span>Games</span>
+              <input name="max_games" type="number" min="1" max="500" value="30">
+            </label>
+            <label>
+              <span>Time class</span>
+              <select name="time_class">
+                <option value="">Any</option>
+                <option value="bullet">Bullet</option>
+                <option value="blitz">Blitz</option>
+                <option value="rapid">Rapid</option>
+                <option value="classical">Classical</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted small" style="margin: 4px 0 0;">Your color is derived per-game from the username; both sides are analyzed and the report includes a White-vs-Black asymmetry breakdown automatically.</p>
+
+          <div class="coach-block">
+            <label class="checkbox-row">
+              <input type="checkbox" name="coach" id="coach-toggle">
+              <span>Add LLM coaching (OpenRouter)</span>
+            </label>
+            <div class="coach-fields hidden" id="coach-fields">
+              <div class="row">
+                <label class="grow">
+                  <span>API key <span class="muted">(or set <code>OPENROUTER_API_KEY</code>)</span></span>
+                  <input name="openrouter_api_key" type="password" autocomplete="off" placeholder="sk-or-...">
+                </label>
+                <label class="grow">
+                  <span>Model slug</span>
+                  <input name="openrouter_model" placeholder="deepseek/deepseek-chat">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="row actions">
+            <button type="submit" class="primary">Analyze</button>
+            <span class="muted small" id="form-msg"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ====================== STATUS VIEW ====================== -->
+    <section id="view-status" class="view">
+      <div class="card">
+        <h1>Working on <code id="status-user"></code></h1>
+        <div class="status-grid">
+          <div>
+            <div class="stage-label" id="stage-label">Queued</div>
+            <div class="progress"><div class="bar" id="stage-bar"></div></div>
+            <div class="muted small" id="stage-detail"></div>
+          </div>
+          <div>
+            <div class="muted small">Overall</div>
+            <div class="progress"><div class="bar overall" id="overall-bar"></div></div>
+            <div class="muted small" id="eta"></div>
+          </div>
+        </div>
+        <ul class="stagelist" id="stagelist"></ul>
+        <div class="actions">
+          <button id="cancel-btn" class="ghost">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================== REPORT VIEW ====================== -->
+    <section id="view-report" class="view">
+      <div class="card report-header">
+        <div>
+          <h1 id="rpt-title">Report</h1>
+          <div class="muted" id="rpt-meta"></div>
+        </div>
+        <div class="rpt-actions">
+          <button id="rpt-story" class="primary">▶ Story mode</button>
+          <a id="rpt-md-link" class="ghost" download>Download .md</a>
+          <button id="rpt-new" class="ghost">New analysis</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Scorecard</h2>
+          <button id="scores-help-toggle" class="ghost small">What do these mean?</button>
+        </div>
+        <div id="scores-help" class="scores-help hidden"></div>
+        <div class="scoregrid" id="scoregrid"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Top leak patterns</h2>
+          <button id="recoach-btn" class="ghost small hidden">Retry failed coaching</button>
+        </div>
+        <div id="patterns"></div>
+      </section>
+
+      <section class="card">
+        <h2>All flagged positions</h2>
+        <div class="appendix-controls">
+          <input type="search" id="err-filter" placeholder="Filter by SAN, type, motif…">
+          <select id="err-type-filter">
+            <option value="">All types</option>
+            <option value="pruning">Pruning</option>
+            <option value="horizon">Horizon</option>
+            <option value="plan_drift">Plan drift</option>
+          </select>
+          <span class="muted small" id="err-count"></span>
+        </div>
+        <div id="errors-list" class="errors-list"></div>
+      </section>
+    </section>
+
+    <!-- ====================== STORY VIEW ====================== -->
+    <section id="view-story" class="view story-view">
+      <div class="story-stage">
+        <div class="story-progress" id="story-progress"></div>
+        <div class="story-slide" id="story-slide"></div>
+        <div class="story-nav">
+          <button id="story-prev" class="ghost">← Prev</button>
+          <span class="muted small" id="story-counter"></span>
+          <button id="story-next" class="primary">Next →</button>
+        </div>
+        <button id="story-exit" class="ghost story-exit">Exit ✕</button>
+      </div>
+    </section>
+
+    <!-- ====================== JOBS VIEW ====================== -->
+    <section id="view-jobs" class="view">
+      <div class="card">
+        <h1>Recent jobs</h1>
+        <table class="joblist" id="joblist">
+          <thead><tr><th>Job</th><th>User</th><th>Source</th><th>Stage</th><th>Errors</th><th>Created</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
